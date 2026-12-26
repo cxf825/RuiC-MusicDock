@@ -1,0 +1,60 @@
+name: Build Intel Mac (x86_64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - intel-mac-build
+    paths:
+      - "native/**"
+      - "web/**"
+      - "packaging/**"
+      - ".github/workflows/build-macos-intel.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-intel:
+    runs-on: macos-15-intel
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify Intel runner
+        run: |
+          test "$(uname -m)" = "x86_64"
+          rustc --version
+          cargo --version
+          xcodebuild -version
+
+      - name: Format check
+        working-directory: native
+        run: cargo fmt --check
+
+      - name: Run Rust tests
+        working-directory: native
+        run: cargo test --locked
+
+      - name: Build Intel app, DMG and ZIP
+        run: |
+          bash native/package.sh
+          APP="dist/rust/MusicDock.app/Contents/MacOS/MusicDock"
+          test -f "$APP"
+          lipo -archs "$APP" | grep -qw x86_64
+          file "$APP"
+          ls -lh dist/rust/MusicDock-*-macOS-x86_64.*
+
+      - name: Upload Intel installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicDock-macOS-Intel-x86_64
+          path: |
+            dist/rust/MusicDock-*-macOS-x86_64.dmg
+            dist/rust/MusicDock-*-macOS-x86_64.zip
+            dist/rust/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
