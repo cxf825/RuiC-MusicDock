@@ -17,10 +17,14 @@ cp Info.plist "$app/Contents/"
 cp ../LICENSE "$res/"
 cp ../web/*.{js,html,css,svg,lrc,mp3} "$res/web/"
 
-# 从仓库原始矢量 Logo 重新生成 macOS 图标，保留透明背景和完整画布。
+# Use the original SVG logo as the source; unlike the old ICNS asset it has
+# a transparent canvas and correctly sized artwork.
+if ! command -v rsvg-convert >/dev/null 2>&1; then
+  brew install librsvg
+fi
 icon_png="$stage/musicdock-1024.png"
 iconset="$stage/musicdock.iconset"
-sips -s format png --resampleHeightWidth 1024 1024 ../assets/logo.svg --out "$icon_png" >/dev/null
+rsvg-convert --width 1024 --height 1024 ../assets/logo.svg --output "$icon_png"
 mkdir -p "$iconset"
 while IFS=' ' read -r filename pixels; do
   sips -z "$pixels" "$pixels" "$icon_png" --out "$iconset/$filename" >/dev/null
@@ -37,9 +41,6 @@ icon_512x512.png 512
 icon_512x512@2x.png 1024
 ICON_SIZES
 iconutil -c icns "$iconset" -o "$res/musicdock.icns"
-
-# 检查图标确实包含透明通道，避免再次打包成白底方块。
-sips -g pixelWidth -g pixelHeight "$icon_png"
 codesign -s - --force --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 if [[ -e "$out/MusicDock.app" ]]; then mv "$out/MusicDock.app" "$stage/previous.app"; fi
